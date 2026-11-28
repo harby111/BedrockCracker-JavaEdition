@@ -340,7 +340,7 @@ int run(const Options& o) {
     auto blocks=loadBlocks(o.blocks);
     const uint64_t estimate=estimateResultAmount(blocks,o.mode);
     if(o.estimateOnly) {
-        std::cout<<"Naive estimated candidates for a full 48-bit search: "<<formatCount(estimate)<<"\n";
+        std::cout<<"Naive estimated candidates for a full 48-bit search: "<<formatEstimate(estimate)<<"\n";
         std::cout<<"This is an approximation, not a guaranteed number of final world seeds.\n";
         if(estimate>=LARGE_RESULT_WARNING)
             std::cout<<"WARNING: this estimate is over one billion. A full scan may take a very long time and produce a very large results file.\n";
@@ -349,7 +349,7 @@ int run(const Options& o) {
     auto seeds=o.seeds.empty()?std::vector<uint64_t>():loadSeeds(o.seeds);
     if(!o.seeds.empty()&&seeds.empty()) throw std::runtime_error("Seed list is empty; refusing to run a full scan");
     if(seeds.empty()) {
-        std::cout<<"Naive estimated candidates: "<<formatCount(estimate)<<"\n";
+        std::cout<<"Naive estimated candidates: "<<formatEstimate(estimate)<<"\n";
         std::cout<<"The estimate is approximate; the actual result count can differ.\n";
         if(estimate>=LARGE_RESULT_WARNING) {
             std::cout<<"WARNING: this may produce billions of candidate results and take a very long time.\n";
