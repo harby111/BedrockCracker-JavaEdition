@@ -87,7 +87,7 @@ enum {
     ID_THREADS, ID_THREADS_DEC, ID_THREADS_INC,
     ID_MODE_VANILLA, ID_MODE_PAPER, ID_OUT_WORLD, ID_OUT_STRUCT,
     ID_MAXRES, ID_SEEDS, ID_BTN_SEEDS, ID_BTN_SEEDS_CLEAR, ID_SAVE, ID_BTN_SAVE,
-    ID_LOWPRIO,
+    ID_LOWPRIO, ID_GPU,
     ID_BTN_ESTIMATE, ID_BTN_RUN, ID_BTN_STOP, ID_BTN_SELFTEST,
     ID_TAB_LOG, ID_TAB_RESULTS, ID_LOG, ID_LIST,
     ID_BTN_COPYSEL, ID_BTN_COPYALL, ID_BTN_OPENFILE, ID_BTN_COPYLOG, ID_BTN_CLEARLOG
@@ -111,6 +111,7 @@ const BtnDef kButtons[] = {
     {ID_BTN_SEEDS_CLEAR, L"\u00D7",         K_STEP},
     {ID_BTN_SAVE,      L"Browse\u2026",     K_SECONDARY},
     {ID_LOWPRIO,       L"Low CPU priority (keeps the PC responsive)", K_TOGGLE},
+    {ID_GPU,           L"Use GPU (OpenCL, experimental)", K_TOGGLE},
     {ID_BTN_ESTIMATE,  L"Estimate",         K_SECONDARY},
     {ID_BTN_RUN,       L"Start search",     K_PRIMARY},
     {ID_BTN_STOP,      L"Stop",             K_DANGER},
@@ -151,7 +152,7 @@ struct Geo {
     RECT hintThreads, hintMax;
     RECT progArea, progLine, progMeta, progTrack;
     RECT tabsRow, content, toast;
-    int rowY[7];
+    int rowY[8];
     int labelX;
 };
 
@@ -164,7 +165,7 @@ Geo g;
 
 int g_hot = 0;
 int g_mode = 0, g_outMode = 0, g_tab = 0;
-bool g_lowPrio = true, g_busy = false, g_inPoll = false, g_stopRequested = false;
+bool g_lowPrio = true, g_useGpu = false, g_busy = false, g_inPoll = false, g_stopRequested = false;
 Phase g_phase = Phase::Idle;
 Child g_child;
 WNDPROC g_btnProc = NULL, g_editProc = NULL;
@@ -682,7 +683,7 @@ void SetBusy(bool busy) {
     g_busy = busy;
     const int ids[] = {ID_BTN_OPEN, ID_BTN_PASTE, ID_BTN_EXAMPLE, ID_BTN_CLEAR, ID_THREADS_DEC, ID_THREADS_INC,
                        ID_MODE_VANILLA, ID_MODE_PAPER, ID_OUT_WORLD, ID_OUT_STRUCT, ID_BTN_SEEDS,
-                       ID_BTN_SEEDS_CLEAR, ID_BTN_SAVE, ID_LOWPRIO, ID_BTN_ESTIMATE, ID_BTN_RUN, ID_BTN_SELFTEST};
+                       ID_BTN_SEEDS_CLEAR, ID_BTN_SAVE, ID_LOWPRIO, ID_GPU, ID_BTN_ESTIMATE, ID_BTN_RUN, ID_BTN_SELFTEST};
     for (int id : ids) EnableWindow(GetDlgItem(g_wnd, id), !busy);
     EnableWindow(GetDlgItem(g_wnd, ID_BTN_STOP), busy);
     HWND edits[] = {g_editor, g_threads, g_maxres, g_seeds, g_save};
@@ -918,6 +919,7 @@ bool StartSearch() {
     if (!seedsCli.empty()) cmd += L" --seed-list " + Quote(seedsCli);
     if (maxr != L"0") cmd += L" --max-results " + maxr;
     if (pass_yes) cmd += L" --yes";
+    if (g_useGpu && seedsCli.empty()) cmd += L" --gpu";
 
     SECURITY_ATTRIBUTES sa = {};
     sa.nLength = sizeof(sa);
@@ -1080,6 +1082,7 @@ bool IsSelected(int id) {
     case ID_TAB_LOG: return g_tab == 0;
     case ID_TAB_RESULTS: return g_tab == 1;
     case ID_LOWPRIO: return g_lowPrio;
+    case ID_GPU: return g_useGpu;
     }
     return false;
 }
@@ -1334,7 +1337,7 @@ void Layout(int w, int h) {
         g.optsTitle = R(ox, oy, ox + S(170), oy + S(22));
         const int rowStep = S(30), rowH = S(26), row0 = oy + S(32);
         g.labelX = ox;
-        for (int i = 0; i < 7; ++i) g.rowY[i] = row0 + i * rowStep;
+        for (int i = 0; i < 8; ++i) g.rowY[i] = row0 + i * rowStep;
         const int fx = ox + S(122);
         int y = g.rowY[0];
         Place(ID_THREADS_DEC, fx, y, S(26), rowH);
@@ -1367,6 +1370,7 @@ void Layout(int w, int h) {
         PlaceEdit(g_save, g.fSave, S(10), false);
 
         Place(ID_LOWPRIO, ox, g.rowY[6], orr - ox, rowH);
+        Place(ID_GPU, ox, g.rowY[7], orr - ox, rowH);
     }
     // --- action bar
     {
@@ -1661,6 +1665,7 @@ void LoadSettings() {
     g_mode = IniGet(L"Mode", L"0") == L"1" ? 1 : 0;
     g_outMode = IniGet(L"Output", L"0") == L"1" ? 1 : 0;
     g_lowPrio = IniGet(L"LowPriority", L"1") != L"0";
+    g_useGpu = IniGet(L"UseGpu", L"0") == L"1";
     std::string bytes;
     std::wstring text;
     if (ReadFileBytes(g_posPath, bytes, 4u << 20) && !bytes.empty()) {
@@ -1678,6 +1683,7 @@ void SaveSettings() {
     IniSet(L"Mode", std::to_wstring(g_mode));
     IniSet(L"Output", std::to_wstring(g_outMode));
     IniSet(L"LowPriority", g_lowPrio ? L"1" : L"0");
+    IniSet(L"UseGpu", g_useGpu ? L"1" : L"0");
     WriteFileBytes(g_posPath, WideToUtf8(ToCrLf(WindowText(g_editor))));
 }
 
@@ -1911,6 +1917,10 @@ LRESULT CALLBACK WndProc(HWND h, UINT m, WPARAM w, LPARAM l) {
         case ID_LOWPRIO:
             g_lowPrio = !g_lowPrio;
             InvalidateRect(GetDlgItem(h, ID_LOWPRIO), NULL, FALSE);
+            return 0;
+        case ID_GPU:
+            g_useGpu = !g_useGpu;
+            InvalidateRect(GetDlgItem(h, ID_GPU), NULL, FALSE);
             return 0;
         case ID_BTN_SEEDS: BrowseFile(g_seeds, false); return 0;
         case ID_BTN_SEEDS_CLEAR: SetText(g_seeds, L""); return 0;
