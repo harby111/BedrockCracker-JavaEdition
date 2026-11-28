@@ -270,8 +270,28 @@ bool selfTest() {
     std::vector<Block> blocks(b,b+24); Plan p=makePlan(blocks,Mode::Normal,Output::World);
     std::atomic<bool> stop(false); bool found=false;
     auto emit=[&](uint64_t x){if(x==world) found=true;};
-    p.run(0,roofSeed&0xFFFFFFFFF000ULL,emit,stop);
-    return found;
+    const uint64_t knownGroup=roofSeed&0xFFFFFFFFF000ULL;
+    p.run(0,knownGroup,emit,stop);
+    if(!found) return false;
+
+    // When an OpenCL device is present, exercise the GPU tree against the
+    // same known fixture. Lack of an OpenCL runtime is not a CPU self-test failure.
+    std::vector<std::vector<GpuCheck>> gpuLayers(13);
+    for(size_t level=0;level<13;++level)
+        for(const auto& group:p.layer[level].groups)
+            for(const Check& check:group)
+                gpuLayers[level].push_back(GpuCheck{check.hash,check.condition,check.offset});
+    GpuFilter gpu;
+    std::string gpuError;
+    if(gpu.initialize(gpuLayers,1U<<16,gpuError)) {
+        std::vector<uint64_t> candidates;
+        if(!gpu.process(knownGroup,1,candidates,gpuError)) return false;
+        bool gpuFound=false;
+        auto gpuEmit=[&](uint64_t x){if(x==world) gpuFound=true;};
+        for(uint64_t candidate:candidates) p.cross.run(candidate,gpuEmit,stop);
+        if(!gpuFound) return false;
+    }
+    return true;
 }
 struct Options {
     std::string blocks,seeds,save;
