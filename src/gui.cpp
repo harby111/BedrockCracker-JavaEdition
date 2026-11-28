@@ -7,6 +7,7 @@
 #include <commdlg.h>
 
 #include <algorithm>
+#include <cwchar>
 #include <string>
 #include <vector>
 
@@ -169,7 +170,7 @@ void UpdateProgress(const std::wstring& text) {
     if (pos == std::wstring::npos) return;
     pos += 9;
     wchar_t* end = NULL;
-    double value = wcstod(text.c_str() + pos, &end);
+    double value = std::wcstod(text.c_str() + pos, &end);
     if (end != text.c_str() + pos && value >= 0.0 && value <= 100.0) {
         int scaled = static_cast<int>(value * 10.0);
         SendMessageW(GetDlgItem(g_window, ID_PROGRESS), PBM_SETPOS, scaled, 0);
@@ -200,7 +201,8 @@ void HandleOutput(const char* bytes, int length) {
             L"Confirm large search", MB_ICONWARNING | MB_YESNO | MB_DEFBUTTON2);
         const char* response = answer == IDYES ? "y\n" : "\n";
         DWORD written = 0;
-        if (g_child.input) WriteFile(g_child.input, response, 2, &written, NULL);
+        DWORD responseLength = answer == IDYES ? 2 : 1;
+        if (g_child.input) WriteFile(g_child.input, response, responseLength, &written, NULL);
         if (answer != IDYES)
             SetText(GetDlgItem(g_window, ID_STATUS), L"Search cancelled by user.");
     }
