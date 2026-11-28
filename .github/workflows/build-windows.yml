@@ -28,15 +28,21 @@ jobs:
           ./build/BedrockCracker --blocks examples/six_positions_test.txt --estimate | tee build/estimate.txt
           grep -q "Naive estimated candidates" build/estimate.txt
           grep -q "WARNING" build/estimate.txt
-      - name: Cross-compile Windows x64
+      - name: Cross-compile Windows x64 CLI
         run: |
           x86_64-w64-mingw32-g++-posix -std=c++14 -O3 -DNDEBUG -D_WIN32_WINNT=0x0601 -DWINVER=0x0601 -DWIN32_LEAN_AND_MEAN -DNOMINMAX src/main.cpp -o dist/BedrockCracker-Windows-x64.exe -static -Wl,--major-os-version,6 -Wl,--minor-os-version,1 -Wl,--major-subsystem-version,6 -Wl,--minor-subsystem-version,1
-      - name: Cross-compile Windows x86
+      - name: Cross-compile Windows x64 GUI
+        run: |
+          x86_64-w64-mingw32-g++-posix -std=c++14 -O3 -DNDEBUG -D_WIN32_WINNT=0x0601 -DWINVER=0x0601 -DWIN32_LEAN_AND_MEAN -DNOMINMAX -DUNICODE -D_UNICODE src/gui.cpp -o dist/BedrockCracker-GUI-Windows-x64.exe -static -mwindows -Wl,--major-os-version,6 -Wl,--minor-os-version,1 -Wl,--major-subsystem-version,6 -Wl,--minor-subsystem-version,1 -lcomctl32 -lcomdlg32
+      - name: Cross-compile Windows x86 CLI
         run: |
           i686-w64-mingw32-g++-posix -std=c++14 -O3 -DNDEBUG -D_WIN32_WINNT=0x0601 -DWINVER=0x0601 -DWIN32_LEAN_AND_MEAN -DNOMINMAX src/main.cpp -o dist/BedrockCracker-Windows-x86.exe -static -Wl,--major-os-version,6 -Wl,--minor-os-version,1 -Wl,--major-subsystem-version,6 -Wl,--minor-subsystem-version,1
+      - name: Cross-compile Windows x86 GUI
+        run: |
+          i686-w64-mingw32-g++-posix -std=c++14 -O3 -DNDEBUG -D_WIN32_WINNT=0x0601 -DWINVER=0x0601 -DWIN32_LEAN_AND_MEAN -DNOMINMAX -DUNICODE -D_UNICODE src/gui.cpp -o dist/BedrockCracker-GUI-Windows-x86.exe -static -mwindows -Wl,--major-os-version,6 -Wl,--minor-os-version,1 -Wl,--major-subsystem-version,6 -Wl,--minor-subsystem-version,1 -lcomctl32 -lcomdlg32
       - name: Upload Windows executables
         uses: actions/upload-artifact@v4
         with:
-          name: BedrockCracker-Windows-7
+          name: BedrockCracker-Windows-7-GUI
           path: dist/*.exe
           if-no-files-found: error
