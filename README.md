@@ -176,7 +176,7 @@ Seed lists are decimal seeds, one per line. Signed and unsigned 64-bit values ar
 
 ## Understanding the estimate
 
-The estimate multiplies the approximate pass probability of each supplied block constraint across the 48-bit seed space. It is a rough expected candidate count, **not a guaranteed number of final valid world seeds or a runtime prediction**. The real count can differ because filters are not perfectly independent and the final world-seed conversion adds further constraints. More useful Bedrock observations generally reduce the estimate substantially.
+The estimate multiplies the approximate pass probability of each supplied block constraint across the 48-bit seed space. It is a rough expected candidate count, **not a guaranteed number of final valid world seeds or a runtime prediction**. The real count can differ because filters are not perfectly independent and the final world-seed conversion adds further constraints. More useful Bedrock observations generally reduce the estimate substantially. If the displayed estimate is <1 (rounded down), this does not by itself mean the coordinates contradict one another; it means the estimated expected count is below one.
 
 For example, the six sample positions are intentionally too few for a useful full scan. Use `--estimate` to see the warning before you decide.
 
