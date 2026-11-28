@@ -18,6 +18,7 @@
 #include <string>
 #include <thread>
 #include <vector>
+#include "gpu_opencl.hpp"
 
 namespace nb {
 const uint64_t MASK=(1ULL<<48)-1, MULT=0x5DEECE66DULL, ADD=11ULL;
@@ -276,7 +277,7 @@ struct Options {
     std::string blocks,seeds,save;
     unsigned threads=0; uint64_t maxResults=0;
     Mode mode=Mode::Normal; Output output=Output::World;
-    bool estimateOnly=false, assumeYes=false;
+    bool estimateOnly=false, assumeYes=false, useGpu=false;
 };
 void usage() {
     std::cout<<"Nether Bedrock Cracker C++14\n"
@@ -289,6 +290,7 @@ void usage() {
       <<" --max-results N         Stop after N matches; 0 means no limit\n"
       <<" --estimate              Show estimated candidate count and exit\n"
       <<" --yes                   Skip the large-search confirmation prompt\n"
+      <<" --gpu                   Enable experimental OpenCL GPU filtering (full scans only)\n"
       <<" --self-test             Run verification tests\n --help                  Show this help\n"
       <<"Block rows: X Y Z [Bedrock|Other]; Y=1..4 or 123..126.\n";
 }
@@ -302,6 +304,7 @@ Options args(int argc,char** argv) {
         else if(a=="--max-results") o.maxResults=std::stoull(value());
         else if(a=="--estimate") o.estimateOnly=true;
         else if(a=="--yes") o.assumeYes=true;
+        else if(a=="--gpu") o.useGpu=true;
         else if(a=="--mode") {std::string v=value(); if(v=="paper") o.mode=Mode::Paper; else if(v!="normal") throw std::runtime_error("Unknown mode: "+v);}
         else if(a=="--output") {std::string v=value(); if(v=="structure") o.output=Output::Structure; else if(v!="world") throw std::runtime_error("Unknown output: "+v);}
         else if(a=="--self-test") o.blocks="__SELF_TEST__";
@@ -357,24 +360,117 @@ int run(const Options& o) {
             if(allPass(roof,nextLong(rand^ROOF_HASH)&MASK)&&allPass(floor,nextLong(rand^FLOOR_HASH)&MASK)) emit(s);
         }
         std::cout<<"Checked "<<seeds.size()<<" supplied seeds.\n";
+        if(o.useGpu) std::cout<<"GPU acceleration applies only to full 48-bit scans; seed-list mode was checked on the CPU.\n";
     } else {
         Plan p=makePlan(blocks,o.mode,o.output);
-        std::cout<<"Scanning 48-bit seed space using "<<n<<" threads.\n";
-        std::vector<std::thread> workers;
-        for(unsigned t=0;t<n;t++) {
-            uint64_t begin=((static_cast<uint64_t>(t)*(1ULL<<36))/n)<<12;
-            uint64_t end=((static_cast<uint64_t>(t+1)*(1ULL<<36))/n)<<12;
-            workers.emplace_back([&,begin,end](){
-                for(uint64_t cur=begin;cur<end&&!stop.load(std::memory_order_relaxed);) {
-                    uint64_t last=std::min(cur+CHUNK,end);
-                    for(uint64_t x=cur;x<last&&!stop.load(std::memory_order_relaxed);x+=(1ULL<<12)) p.run(0,x,emit,stop);
-                    uint64_t progress=done.fetch_add(last-cur)+(last-cur);
-                    if(!stop.load(std::memory_order_relaxed)) {std::lock_guard<std::mutex> lock(m);std::cout<<"\rProgress "<<std::fixed<<std::setprecision(4)<<(100.0*progress/SPACE)<<"% | results "<<found.load()<<std::flush;}
-                    cur=last;
+        bool gpuReady=false;
+        GpuFilter gpu;
+        if(o.useGpu) {
+            std::vector<std::vector<GpuCheck>> gpuLayers(13);
+            for(size_t level=0;level<13;++level) {
+                for(const auto& group:p.layer[level].groups) {
+                    for(const Check& check:group)
+                        gpuLayers[level].push_back(GpuCheck{check.hash,check.condition,check.offset});
+                }
+            }
+            std::string gpuError;
+            gpuReady=gpu.initialize(gpuLayers,1U<<20,gpuError);
+            if(gpuReady) std::cout<<"OpenCL GPU enabled: "<<gpu.deviceName()<<" (hybrid dynamic scheduling).\n";
+            else std::cout<<"OpenCL GPU unavailable: "<<gpuError<<". Continuing with CPU only.\n";
+        }
+
+        std::cout<<"Scanning 48-bit seed space using "<<n<<" CPU threads";
+        if(gpuReady) std::cout<<" + 1 GPU worker";
+        std::cout<<".\n";
+
+        auto reportProgress=[&](uint64_t amount) {
+            const uint64_t progress=done.fetch_add(amount,std::memory_order_relaxed)+amount;
+            if(!stop.load(std::memory_order_relaxed)) {
+                std::lock_guard<std::mutex> lock(m);
+                std::cout<<"\rProgress "<<std::fixed<<std::setprecision(4)
+                         <<(100.0*static_cast<double>(progress)/static_cast<double>(SPACE))
+                         <<"% | results "<<found.load()<<std::flush;
+            }
+        };
+
+        if(gpuReady) {
+            // Each work item on the GPU follows the same 13-level filter tree
+            // as one p.run(0, base) call on the CPU. Ranges are claimed atomically,
+            // so no seed-space interval is searched twice or left unassigned.
+            const uint64_t totalGroups=SPACE>>12;
+            const uint64_t cpuBatchGroups=1ULL<<25;
+            const uint32_t gpuBatchGroups=1U<<20;
+            std::atomic<uint64_t> nextGroup(0);
+            std::vector<std::thread> workers;
+            workers.reserve(n);
+
+            std::thread gpuWorker([&]() {
+                bool gpuHealthy=true;
+                std::vector<uint64_t> candidates;
+                while(!stop.load(std::memory_order_relaxed)) {
+                    const uint64_t begin=nextGroup.fetch_add(gpuBatchGroups,std::memory_order_relaxed);
+                    if(begin>=totalGroups) break;
+                    const uint64_t end=std::min<uint64_t>(begin+gpuBatchGroups,totalGroups);
+                    const uint32_t count=static_cast<uint32_t>(end-begin);
+                    bool completed=false;
+                    if(gpuHealthy) {
+                        std::string gpuError;
+                        completed=gpu.process(begin<<12,count,candidates,gpuError);
+                        if(!completed) {
+                            gpuHealthy=false;
+                            std::lock_guard<std::mutex> lock(m);
+                            std::cout<<"\nGPU batch fallback: "<<gpuError<<". Remaining GPU-assigned work will be checked by the CPU.\n";
+                        }
+                    }
+                    if(completed) {
+                        for(uint64_t candidate:candidates) {
+                            if(stop.load(std::memory_order_relaxed)) break;
+                            p.cross.run(candidate,emit,stop);
+                        }
+                    } else {
+                        // Fail closed: if the device is absent, reports an error, or
+                        // its bounded candidate list overflows, redo the entire batch
+                        // with the reference CPU tree. No partial GPU output is trusted.
+                        for(uint64_t group=begin;group<end&&!stop.load(std::memory_order_relaxed);++group)
+                            p.run(0,group<<12,emit,stop);
+                    }
+                    reportProgress((end-begin)<<12);
                 }
             });
+
+            for(unsigned t=0;t<n;++t) {
+                workers.emplace_back([&]() {
+                    while(!stop.load(std::memory_order_relaxed)) {
+                        const uint64_t begin=nextGroup.fetch_add(cpuBatchGroups,std::memory_order_relaxed);
+                        if(begin>=totalGroups) break;
+                        const uint64_t end=std::min<uint64_t>(begin+cpuBatchGroups,totalGroups);
+                        for(uint64_t group=begin;group<end&&!stop.load(std::memory_order_relaxed);++group)
+                            p.run(0,group<<12,emit,stop);
+                        reportProgress((end-begin)<<12);
+                    }
+                });
+            }
+            for(auto& worker:workers) worker.join();
+            gpuWorker.join();
+        } else {
+            // Original CPU-only scheduler remains the fallback and reference path.
+            std::vector<std::thread> workers;
+            for(unsigned t=0;t<n;t++) {
+                uint64_t begin=((static_cast<uint64_t>(t)*(1ULL<<36))/n)<<12;
+                uint64_t end=((static_cast<uint64_t>(t+1)*(1ULL<<36))/n)<<12;
+                workers.emplace_back([&,begin,end](){
+                    for(uint64_t cur=begin;cur<end&&!stop.load(std::memory_order_relaxed);) {
+                        uint64_t last=std::min(cur+CHUNK,end);
+                        for(uint64_t x=cur;x<last&&!stop.load(std::memory_order_relaxed);x+=(1ULL<<12))
+                            p.run(0,x,emit,stop);
+                        reportProgress(last-cur);
+                        cur=last;
+                    }
+                });
+            }
+            for(auto& t:workers)t.join();
         }
-        for(auto& t:workers)t.join(); std::cout<<"\n";
+        std::cout<<"\n";
     }
     if(file) file.flush();
     std::cout<<"Results found: "<<found.load()<<"\n";
