@@ -139,6 +139,9 @@ std::string formatCount(uint64_t value) {
         result.insert(static_cast<size_t>(pos),",");
     return result;
 }
+std::string formatEstimate(uint64_t value) {
+    return value==0 ? "<1 (rounded down)" : formatCount(value);
+}
 const uint64_t LARGE_RESULT_WARNING=1000000000ULL;
 struct Cross {
     std::vector<Check> secondary;
@@ -419,7 +422,8 @@ int run(const Options& o) {
             // so no seed-space interval is searched twice or left unassigned.
             const uint64_t totalGroups=SPACE>>12;
             const uint64_t cpuBatchGroups=1ULL<<25;
-            const uint32_t gpuBatchGroups=1U<<20;
+            // Match GpuFilter::kMaxGroupsPerBatch (1<<18) to avoid unconditional CPU fallback.
+            const uint32_t gpuBatchGroups=1U<<18;
             std::atomic<uint64_t> nextGroup(0);
             std::vector<std::thread> workers;
             workers.reserve(n);
