@@ -30,7 +30,7 @@ jobs:
           x86_64-w64-mingw32-g++-posix -std=c++14 -O3 -DNDEBUG -D_WIN32_WINNT=0x0601 -DWINVER=0x0601 -DWIN32_LEAN_AND_MEAN -DNOMINMAX src/main.cpp -o dist/BedrockCracker-Windows-x64.exe -static -Wl,--major-os-version,6 -Wl,--minor-os-version,1 -Wl,--major-subsystem-version,6 -Wl,--minor-subsystem-version,1
       - name: Cross-compile Windows x86
         run: |
-          i686-w64-mingw32-g++-posix -std=c++14 -O3 -DNDEBUG -D_WIN32_WINNT=0x0601 -DWINVER=0x0601 -DWIN32_LEAN_AND_MEAN -DNOMINMAX src/main.cpp -o dist/BedrockCracker-Windows-x86.exe -static -Wl,--major-os-version,6 -Wl,--minor-subsystem-version,1
+          i686-w64-mingw32-g++-posix -std=c++14 -O3 -DNDEBUG -D_WIN32_WINNT=0x0601 -DWINVER=0x0601 -DWIN32_LEAN_AND_MEAN -DNOMINMAX src/main.cpp -o dist/BedrockCracker-Windows-x86.exe -static -Wl,--major-os-version,6 -Wl,--minor-os-version,1 -Wl,--major-subsystem-version,6 -Wl,--minor-subsystem-version,1
       - name: Upload Windows executables
         uses: actions/upload-artifact@v4
         with:
