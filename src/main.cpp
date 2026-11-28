@@ -9,7 +9,6 @@
 #include <cstdint>
 #include <cstdlib>
 #include <fstream>
-#include <functional>
 #include <iomanip>
 #include <iostream>
 #include <limits>
@@ -43,7 +42,18 @@ int64_t floorDiv(int64_t x,int64_t y) {
     return q;
 }
 // Translation of next_long_reverser::get_next_long; input is intentionally 48-bit.
-std::vector<uint64_t> getNextLong(uint64_t v) {
+// A reverse of Java nextLong has at most four candidates. Keep them on
+// the stack: this routine is reached from the hot cross-check path.
+struct SeedCandidates {
+    std::array<uint64_t,4> values{};
+    size_t count=0;
+    void push_back(uint64_t value) { values[count++]=value; }
+    uint64_t* begin() { return values.data(); }
+    uint64_t* end() { return values.data()+count; }
+    const uint64_t* begin() const { return values.data(); }
+    const uint64_t* end() const { return values.data()+count; }
+};
+SeedCandidates getNextLong(uint64_t v) {
     v &= MASK;
     int64_t lo=static_cast<int64_t>(v&0xffffffffULL);
     int64_t hi=static_cast<int64_t>(v>>32);
@@ -54,7 +64,7 @@ std::vector<uint64_t> getNextLong(uint64_t v) {
     const int64_t upperMin=((hi<<16)-107048004364969LL)>>danger;
     const int64_t m1base=floorDiv(lowMax*(-33441LL)+upperMin*17549LL,1LL<<(31-danger))+1;
     const int64_t m2base=floorDiv(lowMin*46603LL+upperMin*39761LL,1LL<<(32-danger))+1;
-    std::vector<uint64_t> out;
+    SeedCandidates out;
     for(int i=0;i<2;i++) for(int j=0;j<2;j++) {
         const int64_t m1=m1base+i, m2=m2base+j;
         const int64_t seed=-39761LL*m1+35098LL*m2;
@@ -64,7 +74,7 @@ std::vector<uint64_t> getNextLong(uint64_t v) {
     }
     return out;
 }
-std::vector<uint64_t> reverseNextLong(uint64_t v) {
+SeedCandidates reverseNextLong(uint64_t v) {
     auto r=getNextLong(v); for(auto& x:r) x^=MULT; return r;
 }
 uint64_t posHash(int32_t x,int32_t y,int32_t z) {
@@ -134,16 +144,18 @@ struct Cross {
     uint64_t primaryHash=0,secondaryHash=0;
     Output output=Output::World;
     bool accepts(uint64_t s) const { for(const auto& c:secondary) if(c.test(s)) return false; return true; }
-    void run(uint64_t s,const std::function<void(uint64_t)>& emit,const std::atomic<bool>& stop) const {
+    template<typename Emit>
+    void run(uint64_t s,const Emit& emit,const std::atomic<bool>& stop) const {
         for(uint64_t a:reverseNextLong(s)) {
-            if(stop.load()) return;
+            if(stop.load(std::memory_order_relaxed)) return;
             uint64_t common=a^primaryHash;
             if(!accepts(nextLong(common^secondaryHash))) continue;
             for(uint64_t structure:reverseNextLong(common)) {
-                if(stop.load()) return;
+                if(stop.load(std::memory_order_relaxed)) return;
                 if(output==Output::Structure) emit(structure);
                 else for(uint64_t prev:reverseNextLong(structure)) {
-                    if(stop.load()) return; emit(nextLong(prev));
+                    if(stop.load(std::memory_order_relaxed)) return;
+                    emit(nextLong(prev));
                 }
             }
         }
@@ -153,8 +165,12 @@ struct Layer { std::vector<std::array<Check,8>> groups; };
 struct Plan {
     std::array<Layer,13> layer;
     Cross cross;
-    void run(size_t idx,uint64_t upper,const std::function<void(uint64_t)>& emit,const std::atomic<bool>& stop) const {
-        if(stop.load()) return;
+    template<typename Emit>
+    void run(size_t idx,uint64_t upper,const Emit& emit,const std::atomic<bool>& stop) const {
+        // The outer worker calls run(0, ...) once per 4096-leaf batch and
+        // checks stop again before starting the next batch. Avoid a sequentially
+        // consistent atomic load at every recursive node.
+        if(idx==0 && stop.load(std::memory_order_relaxed)) return;
         for(const auto& g:layer[idx].groups) for(const auto& c:g) if(c.test(upper)) return;
         if(idx==12) { cross.run(upper,emit,stop); return; }
         uint64_t split=1ULL<<(11-idx);
@@ -328,11 +344,11 @@ int run(const Options& o) {
     if(n>4096) throw std::runtime_error("Thread count must be at most 4096");
     std::ofstream file; if(!o.save.empty()){file.open(o.save.c_str());if(!file)throw std::runtime_error("Cannot create output: "+o.save);}
     std::mutex m; std::atomic<bool> stop(false); std::atomic<uint64_t> found(0),done(0);
-    std::function<void(uint64_t)> emit=[&](uint64_t s) {
-        uint64_t k=++found; if(o.maxResults&&k>o.maxResults){stop=true;return;}
+    auto emit=[&](uint64_t s) {
+        uint64_t k=++found; if(o.maxResults&&k>o.maxResults){stop.store(true,std::memory_order_relaxed);return;}
         std::lock_guard<std::mutex> lock(m);
         if(file) file<<signedSeed(s)<<"\n"; else if(k<=1000) std::cout<<"Seed: "<<signedSeed(s)<<"\n";
-        if(o.maxResults&&k==o.maxResults) {stop=true;std::cout<<"Reached result limit.\n";}
+        if(o.maxResults&&k==o.maxResults) {stop.store(true,std::memory_order_relaxed);std::cout<<"Reached result limit.\n";}
     };
     if(!seeds.empty()) {
         auto roof=flatChecks(blocks,true,o.mode), floor=flatChecks(blocks,false,o.mode);
@@ -349,11 +365,11 @@ int run(const Options& o) {
             uint64_t begin=((static_cast<uint64_t>(t)*(1ULL<<36))/n)<<12;
             uint64_t end=((static_cast<uint64_t>(t+1)*(1ULL<<36))/n)<<12;
             workers.emplace_back([&,begin,end](){
-                for(uint64_t cur=begin;cur<end&&!stop;) {
+                for(uint64_t cur=begin;cur<end&&!stop.load(std::memory_order_relaxed);) {
                     uint64_t last=std::min(cur+CHUNK,end);
-                    for(uint64_t x=cur;x<last&&!stop;x+=(1ULL<<12)) p.run(0,x,emit,stop);
+                    for(uint64_t x=cur;x<last&&!stop.load(std::memory_order_relaxed);x+=(1ULL<<12)) p.run(0,x,emit,stop);
                     uint64_t progress=done.fetch_add(last-cur)+(last-cur);
-                    if(!stop) {std::lock_guard<std::mutex> lock(m);std::cout<<"\rProgress "<<std::fixed<<std::setprecision(4)<<(100.0*progress/SPACE)<<"% | results "<<found.load()<<std::flush;}
+                    if(!stop.load(std::memory_order_relaxed)) {std::lock_guard<std::mutex> lock(m);std::cout<<"\rProgress "<<std::fixed<<std::setprecision(4)<<(100.0*progress/SPACE)<<"% | results "<<found.load()<<std::flush;}
                     cur=last;
                 }
             });
