@@ -14,6 +14,8 @@ The latest successful GitHub Actions run publishes a ZIP artifact named `Bedrock
 
 **Keep the GUI and CLI files together in the same folder.** The GUI starts the matching CLI executable automatically.
 
+A second artifact named `BedrockCracker-Windows-7-GUI-Core2` is also published. It contains an x64 CLI built specifically for Intel Core 2–class CPUs (including the Pentium E5300), plus the matching x64 GUI. Use this package on the E5300. The regular artifact remains the compatibility choice for other x64 and x86 PCs. Do not copy the Core 2 CLI into a generic package intended for older processors.
+
 Open the [Actions page](https://github.com/harby111/BedrockCracker-JavaEdition/actions), select the latest successful **Windows 7 compatible builds** run, then download the artifact from its Artifacts section.
 
 ## Windows 7 builds
@@ -82,6 +84,17 @@ BedrockCracker-Windows-x64.exe --blocks positions.txt --save results.txt
 The program uses the detected CPU thread count by default. To specify it, add `--threads 2` (for example, on a dual-core CPU).
 
 **Important:** If the estimate is at least one billion, the program displays a warning and asks for confirmation before starting. Type `y` to continue or press Enter to cancel. You can bypass this prompt with `--yes`, but this is not recommended for large estimates.
+
+## Performance builds
+
+The workflow publishes two packages:
+
+- `BedrockCracker-Windows-7-GUI`: general x64 and x86 builds.
+- `BedrockCracker-Windows-7-GUI-Core2`: x64 build compiled with `-march=core2 -mtune=core2`, for Core 2–class processors such as the Pentium E5300.
+
+Both CLI builds use `-O3` and link-time optimization (`-flto`). The Core 2 package is still a native x64 executable and uses only the Core 2 instruction-set baseline; it is not an AVX build.
+
+To compare performance fairly, run the same positions file, generation mode, output mode, and thread count with each CLI. Use `--threads 2` on a two-core/two-thread CPU, and compare the time until 100% completion. Keep the two result files separate and compare their complete contents. This repository does not contain your 167-position input, so the exact ten-minute workload must be benchmarked on your PC.
 
 ## Options
 
