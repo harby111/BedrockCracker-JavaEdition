@@ -2,7 +2,7 @@ name: Windows 7 compatible builds
 
 on:
   push:
-    branches: [main, cpp-windows7]
+    branches: [main, cpp-windows7, 'performance/**']
   workflow_dispatch:
 
 jobs:
@@ -16,8 +16,8 @@ jobs:
           sudo apt-get install -y g++-mingw-w64-x86-64-posix g++-mingw-w64-i686-posix
       - name: Build native test executable
         run: |
-          mkdir -p build dist
-          g++ -std=c++14 -O2 -Wall -Wextra -pedantic src/main.cpp -pthread -o build/BedrockCracker
+          mkdir -p build dist/general dist/core2
+          g++ -std=c++14 -O3 -DNDEBUG -flto -Wall -Wextra -pedantic src/main.cpp -pthread -o build/BedrockCracker
       - name: Run algorithm, seed-list, and estimate tests
         run: |
           ./build/BedrockCracker --self-test
@@ -28,21 +28,32 @@ jobs:
           ./build/BedrockCracker --blocks examples/six_positions_test.txt --estimate | tee build/estimate.txt
           grep -q "Naive estimated candidates" build/estimate.txt
           grep -q "WARNING" build/estimate.txt
-      - name: Cross-compile Windows x64 CLI
+      - name: Cross-compile Windows x64 CLI (generic)
         run: |
-          x86_64-w64-mingw32-g++-posix -std=c++14 -O3 -DNDEBUG -D_WIN32_WINNT=0x0601 -DWINVER=0x0601 -DWIN32_LEAN_AND_MEAN -DNOMINMAX src/main.cpp -o dist/BedrockCracker-Windows-x64.exe -static -Wl,--major-os-version,6 -Wl,--minor-os-version,1 -Wl,--major-subsystem-version,6 -Wl,--minor-subsystem-version,1
+          x86_64-w64-mingw32-g++-posix -std=c++14 -O3 -DNDEBUG -flto -D_WIN32_WINNT=0x0601 -DWINVER=0x0601 -DWIN32_LEAN_AND_MEAN -DNOMINMAX src/main.cpp -o dist/general/BedrockCracker-Windows-x64.exe -static -Wl,--major-os-version,6 -Wl,--minor-os-version,1 -Wl,--major-subsystem-version,6 -Wl,--minor-subsystem-version,1
+      - name: Cross-compile Windows x64 CLI (Core 2 optimized)
+        run: |
+          x86_64-w64-mingw32-g++-posix -std=c++14 -O3 -DNDEBUG -flto -march=core2 -mtune=core2 -D_WIN32_WINNT=0x0601 -DWINVER=0x0601 -DWIN32_LEAN_AND_MEAN -DNOMINMAX src/main.cpp -o dist/core2/BedrockCracker-Windows-x64.exe -static -Wl,--major-os-version,6 -Wl,--minor-os-version,6 -Wl,--major-subsystem-version,6 -Wl,--minor-subsystem-version,1
       - name: Cross-compile Windows x64 GUI
         run: |
-          x86_64-w64-mingw32-g++-posix -std=c++14 -O3 -DNDEBUG -D_WIN32_WINNT=0x0601 -DWINVER=0x0601 -DWIN32_LEAN_AND_MEAN -DNOMINMAX -DUNICODE -D_UNICODE src/gui.cpp -o dist/BedrockCracker-GUI-Windows-x64.exe -static -mwindows -Wl,--major-os-version,6 -Wl,--minor-os-version,1 -Wl,--major-subsystem-version,6 -Wl,--minor-subsystem-version,1 -lcomctl32 -lcomdlg32
+          x86_64-w64-mingw32-g++-posix -std=c++14 -O3 -DNDEBUG -flto -D_WIN32_WINNT=0x0601 -DWINVER=0x0601 -DWIN32_LEAN_AND_MEAN -DNOMINMAX -DUNICODE -D_UNICODE src/gui.cpp -o dist/general/BedrockCracker-GUI-Windows-x64.exe -static -mwindows -Wl,--major-os-version,6 -Wl,--minor-os-version,1 -Wl,--major-subsystem-version,6 -Wl,--minor-subsystem-version,1 -lcomctl32 -lcomdlg32
+      - name: Include x64 GUI in Core 2 package
+        run: cp dist/general/BedrockCracker-GUI-Windows-x64.exe dist/core2/
       - name: Cross-compile Windows x86 CLI
         run: |
-          i686-w64-mingw32-g++-posix -std=c++14 -O3 -DNDEBUG -D_WIN32_WINNT=0x0601 -DWINVER=0x0601 -DWIN32_LEAN_AND_MEAN -DNOMINMAX src/main.cpp -o dist/BedrockCracker-Windows-x86.exe -static -Wl,--major-os-version,6 -Wl,--minor-os-version,1 -Wl,--major-subsystem-version,6 -Wl,--minor-subsystem-version,1
+          i686-w64-mingw32-g++-posix -std=c++14 -O3 -DNDEBUG -flto -D_WIN32_WINNT=0x0601 -DWINVER=0x0601 -DWIN32_LEAN_AND_MEAN -DNOMINMAX src/main.cpp -o dist/general/BedrockCracker-Windows-x86.exe -static -Wl,--major-os-version,6 -Wl,--minor-os-version,1 -Wl,--major-subsystem-version,6 -Wl,--minor-subsystem-version,1
       - name: Cross-compile Windows x86 GUI
         run: |
-          i686-w64-mingw32-g++-posix -std=c++14 -O3 -DNDEBUG -D_WIN32_WINNT=0x0601 -DWINVER=0x0601 -DWIN32_LEAN_AND_MEAN -DNOMINMAX -DUNICODE -D_UNICODE src/gui.cpp -o dist/BedrockCracker-GUI-Windows-x86.exe -static -mwindows -Wl,--major-os-version,6 -Wl,--minor-os-version,1 -Wl,--major-subsystem-version,6 -Wl,--minor-subsystem-version,1 -lcomctl32 -lcomdlg32
-      - name: Upload Windows executables
+          i686-w64-mingw32-g++-posix -std=c++14 -O3 -DNDEBUG -flto -D_WIN32_WINNT=0x0601 -DWINVER=0x0601 -DWIN32_LEAN_AND_MEAN -DNOMINMAX -DUNICODE -D_UNICODE src/gui.cpp -o dist/general/BedrockCracker-GUI-Windows-x86.exe -static -mwindows -Wl,--major-os-version,6 -Wl,--minor-os-version,1 -Wl,--major-subsystem-version,6 -Wl,--minor-subsystem-version,1 -lcomctl32 -lcomdlg32
+      - name: Upload generic Windows artifact
         uses: actions/upload-artifact@v4
         with:
           name: BedrockCracker-Windows-7-GUI
-          path: dist/*.exe
+          path: dist/general/*.exe
+          if-no-files-found: error
+      - name: Upload Core 2 optimized Windows artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: BedrockCracker-Windows-7-GUI-Core2
+          path: dist/core2/*.exe
           if-no-files-found: error
