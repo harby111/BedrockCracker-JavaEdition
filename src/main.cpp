@@ -181,6 +181,16 @@ struct Plan {
         run(idx+1,upper,emit,stop);
         run(idx+1,upper+split,emit,stop);
     }
+    // Reference traversal used by the optional CPU/GPU parity self-test.
+    void collectPrimary(size_t idx,uint64_t upper,std::vector<uint64_t>& out) const {
+        for(const auto& g:layer[idx].groups)
+            for(const auto& check:g)
+                if(check.test(upper)) return;
+        if(idx==12) { out.push_back(upper); return; }
+        const uint64_t split=1ULL<<(11-idx);
+        collectPrimary(idx+1,upper,out);
+        collectPrimary(idx+1,upper+split,out);
+    }
 };
 Plan makePlan(const std::vector<Block>& blocks,Mode mode,Output output) {
     std::vector<Filter> floor,roof;
@@ -287,8 +297,12 @@ bool selfTest() {
     GpuFilter gpu;
     std::string gpuError;
     if(gpu.initialize(gpuLayers,1U<<16,gpuError)) {
-        std::vector<uint64_t> candidates;
+        std::vector<uint64_t> expected, candidates;
+        p.collectPrimary(0,knownGroup,expected);
         if(!gpu.process(knownGroup,1,candidates,gpuError)) return false;
+        std::sort(expected.begin(),expected.end());
+        std::sort(candidates.begin(),candidates.end());
+        if(candidates!=expected) return false;
         bool gpuFound=false;
         auto gpuEmit=[&](uint64_t x){if(x==world) gpuFound=true;};
         for(uint64_t candidate:candidates) p.cross.run(candidate,gpuEmit,stop);
