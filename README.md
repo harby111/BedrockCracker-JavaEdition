@@ -2,19 +2,23 @@
 
 A C++14 port of the search engine from [19MisterX98/Nether_Bedrock_Cracker](https://github.com/19MisterX98/Nether_Bedrock_Cracker). Finds Minecraft Nether world seeds using observed Bedrock positions on both the roof and floor.
 
-This repository contains a native command-line port; the original Rust/iced GUI has not yet been recreated. No Rust runtime or external library is required.
+This repository includes the C++14 search engine, a native Windows desktop GUI, and the original command-line interface. The GUI uses the Windows API directly, so it does not need Qt, Rust, or a separately installed UI framework.
 
 ## Download
 
-The latest successful GitHub Actions run publishes a ZIP artifact named `BedrockCracker-Windows-7` containing:
-- `BedrockCracker-Windows-x64.exe` — 64-bit Windows
-- `BedrockCracker-Windows-x86.exe` — 32-bit Windows
+The latest successful GitHub Actions run publishes a ZIP artifact named `BedrockCracker-Windows-7-GUI` containing four executables:
+- `BedrockCracker-GUI-Windows-x64.exe` — desktop GUI for 64-bit Windows
+- `BedrockCracker-Windows-x64.exe` — command-line engine for 64-bit Windows
+- `BedrockCracker-GUI-Windows-x86.exe` — desktop GUI for 32-bit Windows
+- `BedrockCracker-Windows-x86.exe` — command-line engine for 32-bit Windows
+
+**Keep the GUI and CLI files together in the same folder.** The GUI starts the matching CLI executable automatically.
 
 Open the [Actions page](https://github.com/harby111/BedrockCracker-JavaEdition/actions), select the latest successful **Windows 7 compatible builds** run, then download the artifact from its Artifacts section.
 
 ## Windows 7 builds
 
-The C++ code targets the Windows 7 API (6.1) and C++14. GitHub Actions cross-compiles 32-bit and 64-bit executables with MinGW-w64 and statically links the runtime. Windows 7 SP1 is the intended target; verify the produced executable on the actual Windows 7 PC before relying on it.
+The C++ code and GUI target the Windows 7 API (6.1) and C++14. GitHub Actions cross-compiles both CLI and GUI for 32-bit and 64-bit Windows with MinGW-w64 and statically links the runtime. Windows 7 SP1 is the intended target; verify the produced executable on the actual Windows 7 PC before relying on it.
 
 ### Build yourself with MinGW-w64
 
@@ -24,7 +28,9 @@ Install MinGW-w64 and add its `bin` folder to PATH, then run:
 build_windows7.bat
 ```
 
-Output: `build\\BedrockCracker.exe`.
+Outputs:
+- `build\\BedrockCracker.exe`
+- `build\\BedrockCracker-GUI.exe`
 
 ### Build with CMake
 
@@ -33,7 +39,19 @@ cmake -S . -B build -A x64
 cmake --build build --config Release
 ```
 
-## Getting started
+## Getting started with the GUI
+
+1. Extract the ZIP to one folder. Do not separate the GUI executable from its matching CLI executable.
+2. On 64-bit Windows, open `BedrockCracker-GUI-Windows-x64.exe`. On 32-bit Windows, open `BedrockCracker-GUI-Windows-x86.exe`.
+3. Select your coordinates text file with **Browse**.
+4. Optionally select a candidate seed-list file. Leave it empty for a full 48-bit search.
+5. Choose the thread count (0 means automatic), generation mode, result type, and output file.
+6. Press **Estimate** to inspect the approximate full-search candidate count, or **Start search** to search.
+7. The log shows engine output and progress. Large searches trigger a confirmation dialog. **Stop** terminates the current search.
+
+The GUI uses the same engine and options as the command-line application. Its output file is saved at the path shown in the window.
+
+## Getting started with the command line
 
 1. Extract the downloaded ZIP to a folder, for example `C:\\BedrockCracker`.
 2. Create a text file named `positions.txt` in that folder.
