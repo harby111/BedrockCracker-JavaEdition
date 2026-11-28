@@ -41,15 +41,15 @@ cmake --build build --config Release
 
 ## Getting started with the GUI
 
-1. Extract the ZIP to one folder. Do not separate the GUI executable from its matching CLI executable.
-2. On 64-bit Windows, open `BedrockCracker-GUI-Windows-x64.exe`. On 32-bit Windows, open `BedrockCracker-GUI-Windows-x86.exe`.
-3. Select your coordinates text file with **Browse**.
-4. Optionally select a candidate seed-list file. Leave it empty for a full 48-bit search.
-5. Choose the thread count (0 means automatic), generation mode, result type, and output file.
-6. Press **Estimate** to inspect the approximate full-search candidate count, or **Start search** to search.
-7. The log shows engine output and progress. Large searches trigger a confirmation dialog. **Stop** terminates the current search.
+1. Extract the ZIP to one folder. Keep the GUI and its matching CLI engine together.
+2. Open `BedrockCracker-GUI-Windows-x64.exe` (64-bit) or `BedrockCracker-GUI-Windows-x86.exe` (32-bit).
+3. Add your bedrock positions: paste them into the editor, click **Open...**, or drag a `.txt` file onto the window. Click **Example** to see the format.
+4. The editor validates every line as you type and shows how many roof/floor and bedrock/other blocks you have. The **Estimated candidates** line updates automatically.
+5. Choose the options on the right: threads (0 = automatic), Vanilla or Paper generation, world or structure seeds, max results, an optional seed list, and where to save results.
+6. Press **Start search**. The progress bar shows percentage, elapsed time and ETA. **Stop** ends the search.
+7. Seeds appear live in the **Results** tab. Double-click a seed (or use **Copy selected / Copy all**) to copy it.
 
-The GUI uses the same engine and options as the command-line application. Its output file is saved at the path shown in the window.
+Settings and your last positions are remembered in `%APPDATA%\\NetherBedrockCracker`. Searches that estimate over one billion candidates ask for confirmation first. The GUI runs the engine at below-normal priority by default so the PC stays responsive (switch it off in the options).
 
 ## Getting started with the command line
 
