@@ -17,7 +17,7 @@ enum {
     ID_OUTPUT, ID_BROWSE_OUTPUT,
     ID_THREADS, ID_MODE, ID_OUTPUT_MODE, ID_MAX_RESULTS,
     ID_ESTIMATE, ID_RUN, ID_STOP,
-    ID_LOG, ID_PROGRESS, ID_STATUS
+    ID_LOG, ID_PROGRESS, ID_STATUS, ID_ACTIVITY_LABEL = 1095
 };
 
 struct ChildProcess {
@@ -346,6 +346,7 @@ void Layout(HWND window, int width, int height) {
     if (editWidth < 100) editWidth = 100;
 
     MoveWindow(GetDlgItem(window, ID_BLOCKS - 10), margin, 18, 320, 28, TRUE);
+    MoveWindow(GetDlgItem(window, ID_BLOCKS - 9), margin, 54, labelWidth - 8, rowHeight, TRUE);
     MoveWindow(GetDlgItem(window, ID_BLOCKS), editX, 54, editWidth, rowHeight, TRUE);
     MoveWindow(GetDlgItem(window, ID_BROWSE_BLOCKS), right - browseWidth, 54, browseWidth, rowHeight, TRUE);
     MoveWindow(GetDlgItem(window, ID_SEEDS - 10), margin, 88, labelWidth - 8, rowHeight, TRUE);
@@ -370,7 +371,7 @@ void Layout(HWND window, int width, int height) {
     MoveWindow(GetDlgItem(window, ID_STOP), margin + 260, 226, 120, 30, TRUE);
     MoveWindow(GetDlgItem(window, ID_STATUS), margin + 396, 230, right - (margin + 396), 22, TRUE);
     MoveWindow(GetDlgItem(window, ID_PROGRESS), margin, 267, right - margin, 18, TRUE);
-    MoveWindow(GetDlgItem(window, ID_LOG - 1), margin, 294, 100, 22, TRUE);
+    MoveWindow(GetDlgItem(window, ID_ACTIVITY_LABEL), margin, 294, 100, 22, TRUE);
     MoveWindow(GetDlgItem(window, ID_LOG), margin, 316, right - margin,
                (std::max)(120, height - 332), TRUE);
 }
@@ -410,7 +411,7 @@ void CreateControls() {
     AddControl(0, L"STATIC", L"Ready.", SS_LEFT, ID_STATUS);
     HWND progress = AddControl(0, PROGRESS_CLASSW, L"", 0, ID_PROGRESS);
     SendMessageW(progress, PBM_SETRANGE32, 0, 1000);
-    AddControl(0, L"STATIC", L"Activity log", SS_LEFT, ID_LOG - 1);
+    AddControl(0, L"STATIC", L"Activity log", SS_LEFT, ID_ACTIVITY_LABEL);
     AddControl(WS_EX_CLIENTEDGE, L"EDIT", L"",
                ES_MULTILINE | ES_AUTOVSCROLL | ES_READONLY | WS_VSCROLL | ES_NOHIDESEL,
                ID_LOG);
@@ -519,6 +520,5 @@ int WINAPI WinMain(HINSTANCE instance, HINSTANCE, LPSTR, int showCommand) {
         TranslateMessage(&message);
         DispatchMessageW(&message);
     }
-    if (g_font) DeleteObject(g_font);
     return static_cast<int>(message.wParam);
 }
