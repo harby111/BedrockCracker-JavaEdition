@@ -171,7 +171,9 @@ Plan makePlan(const std::vector<Block>& blocks,Mode mode,Output output) {
     for(unsigned bits=12;;--bits) {
         std::vector<size_t> order;
         for(size_t i=0;i<primary.size();++i) if(primary[i].discard(bits)>0) order.push_back(i);
-        std::sort(order.begin(),order.end(),[&](size_t a,size_t b){return primary[a].discard(bits)<primary[b].discard(bits);});
+        // Test the filters with the highest estimated rejection rate first.
+        // This only changes evaluation order; every valid filter is still tested.
+        std::sort(order.begin(),order.end(),[&](size_t a,size_t b){return primary[a].discard(bits)>primary[b].discard(bits);});
         std::vector<Check> checks; for(size_t i:order) checks.push_back(primary[i].make(bits));
         Layer& dst=p.layer[12-bits];
         for(size_t i=0;i<checks.size();i+=8) {
