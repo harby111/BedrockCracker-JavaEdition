@@ -18,13 +18,16 @@ jobs:
         run: |
           mkdir -p build dist
           g++ -std=c++14 -O2 -Wall -Wextra -pedantic src/main.cpp -pthread -o build/BedrockCracker
-      - name: Run algorithm self-test and seed-list fixtures
+      - name: Run algorithm, seed-list, and estimate tests
         run: |
           ./build/BedrockCracker --self-test
           ./build/BedrockCracker --blocks examples/example_blocks.txt --seed-list examples/seedlist.txt --save build/matches-full.txt
           grep -Fx "765906787396911863" build/matches-full.txt
           ./build/BedrockCracker --blocks examples/six_positions_test.txt --seed-list examples/seedlist.txt --save build/matches-six.txt
           grep -Fx "765906787396911863" build/matches-six.txt
+          ./build/BedrockCracker --blocks examples/six_positions_test.txt --estimate | tee build/estimate.txt
+          grep -q "Naive estimated candidates" build/estimate.txt
+          grep -q "WARNING" build/estimate.txt
       - name: Cross-compile Windows x64
         run: |
           x86_64-w64-mingw32-g++-posix -std=c++14 -O3 -DNDEBUG -D_WIN32_WINNT=0x0601 -DWINVER=0x0601 -DWIN32_LEAN_AND_MEAN -DNOMINMAX src/main.cpp -o dist/BedrockCracker-Windows-x64.exe -static -Wl,--major-os-version,6 -Wl,--minor-os-version,1 -Wl,--major-subsystem-version,6 -Wl,--minor-subsystem-version,1
