@@ -1474,8 +1474,8 @@ void PaintWindow(HDC dc, const RECT& client) {
         std::wstring label = L"Estimated candidates", val, note;
         COLORREF vc = col::dim;
         if (g_estState == EST_OK) {
-            val = L"\u2248 " + FormatCount(g_estCount);
-            if (g_estCount == 0) { note = L"positions may contradict each other"; vc = col::warn; }
+            val = g_estCount == 0 ? L"< 1 expected" : L"\u2248 " + FormatCount(g_estCount);
+            if (g_estCount == 0) { note = L"very strongly constrained"; vc = col::ok; }
             else if (g_estCount < 1000000ULL) { note = L"well constrained"; vc = col::ok; }
             else if (g_estCount < 1000000000ULL) { note = L"loosely constrained"; vc = col::warn; }
             else { note = L"too loose \u2013 add more positions"; vc = col::danger; }
