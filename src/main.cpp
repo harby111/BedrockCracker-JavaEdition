@@ -116,6 +116,19 @@ uint64_t filterPower(const std::vector<Filter>& f) {
     n*=static_cast<double>(SPACE);
     return n<=0?0:static_cast<uint64_t>(n);
 }
+uint64_t estimateResultAmount(const std::vector<Block>& blocks,Mode mode) {
+    std::vector<Filter> filters;
+    filters.reserve(blocks.size());
+    for(const auto& block:blocks) filters.emplace_back(block,mode);
+    return filterPower(filters);
+}
+std::string formatCount(uint64_t value) {
+    std::string result=std::to_string(value);
+    for(int pos=static_cast<int>(result.size())-3;pos>0;pos-=3)
+        result.insert(static_cast<size_t>(pos),",");
+    return result;
+}
+const uint64_t LARGE_RESULT_WARNING=1000000000ULL;
 struct Cross {
     std::vector<Check> secondary;
     uint64_t primaryHash=0,secondaryHash=0;
@@ -245,6 +258,7 @@ struct Options {
     std::string blocks,seeds,save;
     unsigned threads=0; uint64_t maxResults=0;
     Mode mode=Mode::Normal; Output output=Output::World;
+    bool estimateOnly=false, assumeYes=false;
 };
 void usage() {
     std::cout<<"Nether Bedrock Cracker C++14\n"
@@ -255,6 +269,8 @@ void usage() {
       <<" --seed-list FILE        Filter a provided seed list only\n"
       <<" --save FILE             Save matches to a text file\n"
       <<" --max-results N         Stop after N matches; 0 means no limit\n"
+      <<" --estimate              Show estimated candidate count and exit\n"
+      <<" --yes                   Skip the large-search confirmation prompt\n"
       <<" --self-test             Run verification tests\n --help                  Show this help\n"
       <<"Block rows: X Y Z [Bedrock|Other]; Y=1..4 or 123..126.\n";
 }
@@ -266,6 +282,8 @@ Options args(int argc,char** argv) {
         if(a=="--blocks") o.blocks=value(); else if(a=="--seed-list") o.seeds=value();
         else if(a=="--save") o.save=value(); else if(a=="--threads") o.threads=static_cast<unsigned>(std::stoul(value()));
         else if(a=="--max-results") o.maxResults=std::stoull(value());
+        else if(a=="--estimate") o.estimateOnly=true;
+        else if(a=="--yes") o.assumeYes=true;
         else if(a=="--mode") {std::string v=value(); if(v=="paper") o.mode=Mode::Paper; else if(v!="normal") throw std::runtime_error("Unknown mode: "+v);}
         else if(a=="--output") {std::string v=value(); if(v=="structure") o.output=Output::Structure; else if(v!="world") throw std::runtime_error("Unknown output: "+v);}
         else if(a=="--self-test") o.blocks="__SELF_TEST__";
@@ -276,8 +294,34 @@ Options args(int argc,char** argv) {
 }
 int run(const Options& o) {
     auto blocks=loadBlocks(o.blocks);
+    const uint64_t estimate=estimateResultAmount(blocks,o.mode);
+    if(o.estimateOnly) {
+        std::cout<<"Naive estimated candidates for a full 48-bit search: "<<formatCount(estimate)<<"\\n";
+        std::cout<<"This is an approximation, not a guaranteed number of final world seeds.\\n";
+        if(estimate>=LARGE_RESULT_WARNING)
+            std::cout<<"WARNING: this estimate is over one billion. A full scan may take a very long time and produce a very large results file.\\n";
+        return 0;
+    }
     auto seeds=o.seeds.empty()?std::vector<uint64_t>():loadSeeds(o.seeds);
     if(!o.seeds.empty()&&seeds.empty()) throw std::runtime_error("Seed list is empty; refusing to run a full scan");
+    if(seeds.empty()) {
+        std::cout<<"Naive estimated candidates: "<<formatCount(estimate)<<"\\n";
+        std::cout<<"The estimate is approximate; the actual result count can differ.\\n";
+        if(estimate>=LARGE_RESULT_WARNING) {
+            std::cout<<"WARNING: this may produce billions of candidate results and take a very long time.\\n";
+            if(!o.assumeYes) {
+                std::cout<<"Continue with the full 48-bit search? [y/N]: ";
+                std::string answer;
+                std::getline(std::cin,answer);
+                if(answer!="y" && answer!="Y" && answer!="yes" && answer!="YES") {
+                    std::cout<<"Search cancelled. Use --estimate to inspect the estimate, or add more block positions.\\n";
+                    return 0;
+                }
+            }
+        }
+    } else {
+        std::cout<<"Seed-list mode: checking "<<formatCount(static_cast<uint64_t>(seeds.size()))<<" supplied seeds; no full 48-bit scan will run.\\n";
+    }
     unsigned n=o.threads?o.threads:std::thread::hardware_concurrency(); if(!n)n=1;
     if(n>4096) throw std::runtime_error("Thread count must be at most 4096");
     std::ofstream file; if(!o.save.empty()){file.open(o.save.c_str());if(!file)throw std::runtime_error("Cannot create output: "+o.save);}
