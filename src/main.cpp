@@ -268,7 +268,7 @@ bool selfTest() {
     };
     std::vector<Block> blocks(b,b+24); Plan p=makePlan(blocks,Mode::Normal,Output::World);
     std::atomic<bool> stop(false); bool found=false;
-    std::function<void(uint64_t)> emit=[&](uint64_t x){if(x==world) found=true;};
+    auto emit=[&](uint64_t x){if(x==world) found=true;};
     p.run(0,roofSeed&0xFFFFFFFFF000ULL,emit,stop);
     return found;
 }
