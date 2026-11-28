@@ -8,6 +8,8 @@
 
 #include <algorithm>
 #include <cwchar>
+#include <iomanip>
+#include <sstream>
 #include <string>
 #include <vector>
 
@@ -174,9 +176,9 @@ void UpdateProgress(const std::wstring& text) {
     if (end != text.c_str() + pos && value >= 0.0 && value <= 100.0) {
         int scaled = static_cast<int>(value * 10.0);
         SendMessageW(GetDlgItem(g_window, ID_PROGRESS), PBM_SETPOS, scaled, 0);
-        wchar_t status[96] = {};
-        wsprintfW(status, L"Searching: %.2f%%", value);
-        SetText(GetDlgItem(g_window, ID_STATUS), status);
+        std::wostringstream status;
+        status << L"Searching: " << std::fixed << std::setprecision(2) << value << L"%";
+        SetText(GetDlgItem(g_window, ID_STATUS), status.str());
     }
 }
 
