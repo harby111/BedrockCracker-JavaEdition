@@ -98,7 +98,13 @@ The workflow publishes two packages:
 - `BedrockCracker-Windows-7-GUI`: general x64 and x86 builds.
 - `BedrockCracker-Windows-7-GUI-Core2`: x64 build compiled with `-march=core2 -mtune=core2`, for Core 2–class processors such as the Pentium E5300.
 
-The experimental GPU path uses OpenCL 1.1 at runtime and loads `OpenCL.dll` from the installed graphics driver. It does not require the CUDA Toolkit or OpenCL SDK at build time. The GPU executes the same 13-level primary filter tree; surviving candidates are passed to the existing CPU cross-check. CPU workers and the GPU worker claim non-overlapping batches dynamically, so the split is based on actual worker throughput rather than a fixed 50/50 division. If OpenCL is missing, the kernel fails to build, the driver reports an error, or the GPU output buffer overflows, the affected batch is rechecked by the CPU before the search continues. This is intentionally experimental: older cards such as the GT 610 may be slower than the CPU, and enabling it is not guaranteed to reduce total runtime.
+The experimental GPU path uses OpenCL 1.1 at runtime and loads `OpenCL.dll` from the installed graphics driver. It does not require the CUDA Toolkit or OpenCL SDK at build time. The GPU executes the same 13-level primary filter tree; surviving candidates are passed to the existing CPU cross-check. CPU workers and the GPU worker claim non-overlapping batches dynamically, so the split is based on actual worker throughput rather than a fixed 50/50 division. If OpenCL is missing, the kernel fails to build, the driver reports an error, or the GPU output buffer overflows, the affected batch is rechecked by the CPU before the search continues. This is intentionally experimental, and performance is hardware- and workload-dependent.
+
+### Measured hybrid CPU + GPU result
+
+A real-world test on an **Intel Pentium Dual-Core E5300 (2 cores, 2.6 GHz)** with an **NVIDIA GeForce GT 610** using its **OpenCL 1.1 CUDA** driver completed a full 48-bit search with **167 positions** in approximately **6 minutes** with hybrid CPU + GPU enabled (2 CPU threads + 1 GPU worker). The same search on the CPU alone took approximately **10–11 minutes**. That is about **4–5 minutes saved**, or roughly **40–45% less elapsed time**, on this specific setup. The hybrid run completed successfully and found **1 result**.
+
+These are measurements from one PC and one input set, not a general performance guarantee. Results will vary with the GPU, OpenCL driver, CPU, input positions, and search settings.
 
 Both CLI builds use `-O3` and link-time optimization (`-flto`). The Core 2 package is still a native x64 executable and uses only the Core 2 instruction-set baseline; it is not an AVX build.
 
