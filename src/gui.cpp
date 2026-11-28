@@ -1335,7 +1335,7 @@ void Layout(int w, int h) {
     {
         int ox = g.opts.left + P, orr = g.opts.right - P, oy = g.opts.top + P;
         g.optsTitle = R(ox, oy, ox + S(170), oy + S(22));
-        const int rowStep = S(30), rowH = S(26), row0 = oy + S(32);
+        const int rowStep = S(28), rowH = S(24), row0 = oy + S(30);
         g.labelX = ox;
         for (int i = 0; i < 8; ++i) g.rowY[i] = row0 + i * rowStep;
         const int fx = ox + S(122);
