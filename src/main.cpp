@@ -296,31 +296,31 @@ int run(const Options& o) {
     auto blocks=loadBlocks(o.blocks);
     const uint64_t estimate=estimateResultAmount(blocks,o.mode);
     if(o.estimateOnly) {
-        std::cout<<"Naive estimated candidates for a full 48-bit search: "<<formatCount(estimate)<<"\\n";
-        std::cout<<"This is an approximation, not a guaranteed number of final world seeds.\\n";
+        std::cout<<"Naive estimated candidates for a full 48-bit search: "<<formatCount(estimate)<<"\n";
+        std::cout<<"This is an approximation, not a guaranteed number of final world seeds.\n";
         if(estimate>=LARGE_RESULT_WARNING)
-            std::cout<<"WARNING: this estimate is over one billion. A full scan may take a very long time and produce a very large results file.\\n";
+            std::cout<<"WARNING: this estimate is over one billion. A full scan may take a very long time and produce a very large results file.\n";
         return 0;
     }
     auto seeds=o.seeds.empty()?std::vector<uint64_t>():loadSeeds(o.seeds);
     if(!o.seeds.empty()&&seeds.empty()) throw std::runtime_error("Seed list is empty; refusing to run a full scan");
     if(seeds.empty()) {
-        std::cout<<"Naive estimated candidates: "<<formatCount(estimate)<<"\\n";
-        std::cout<<"The estimate is approximate; the actual result count can differ.\\n";
+        std::cout<<"Naive estimated candidates: "<<formatCount(estimate)<<"\n";
+        std::cout<<"The estimate is approximate; the actual result count can differ.\n";
         if(estimate>=LARGE_RESULT_WARNING) {
-            std::cout<<"WARNING: this may produce billions of candidate results and take a very long time.\\n";
+            std::cout<<"WARNING: this may produce billions of candidate results and take a very long time.\n";
             if(!o.assumeYes) {
                 std::cout<<"Continue with the full 48-bit search? [y/N]: ";
                 std::string answer;
                 std::getline(std::cin,answer);
                 if(answer!="y" && answer!="Y" && answer!="yes" && answer!="YES") {
-                    std::cout<<"Search cancelled. Use --estimate to inspect the estimate, or add more block positions.\\n";
+                    std::cout<<"Search cancelled. Use --estimate to inspect the estimate, or add more block positions.\n";
                     return 0;
                 }
             }
         }
     } else {
-        std::cout<<"Seed-list mode: checking "<<formatCount(static_cast<uint64_t>(seeds.size()))<<" supplied seeds; no full 48-bit scan will run.\\n";
+        std::cout<<"Seed-list mode: checking "<<formatCount(static_cast<uint64_t>(seeds.size()))<<" supplied seeds; no full 48-bit scan will run.\n";
     }
     unsigned n=o.threads?o.threads:std::thread::hardware_concurrency(); if(!n)n=1;
     if(n>4096) throw std::runtime_error("Thread count must be at most 4096");
