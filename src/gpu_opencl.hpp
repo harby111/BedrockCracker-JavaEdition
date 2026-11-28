@@ -485,6 +485,8 @@ private:
         deviceName_.clear();
         api_ = Api();
     }
+#else
+    void shutdown() {}
 #endif
     std::string deviceName_;
 };
