@@ -47,7 +47,7 @@ cmake --build build --config Release
 2. Open `BedrockCracker-GUI-Windows-x64.exe` (64-bit) or `BedrockCracker-GUI-Windows-x86.exe` (32-bit).
 3. Add your bedrock positions: paste them into the editor, click **Open...**, or drag a `.txt` file onto the window. Click **Example** to see the format.
 4. The editor validates every line as you type and shows how many roof/floor and bedrock/other blocks you have. The **Estimated candidates** line updates automatically.
-5. Choose the options on the right: threads (0 = automatic), Vanilla or Paper generation, world or structure seeds, max results, an optional seed list, and where to save results.
+5. Choose the options on the right: threads (0 = automatic), Vanilla or Paper generation, world or structure seeds, max results, an optional seed list, and where to save results. Enable **Use GPU (OpenCL, experimental)** to try hybrid CPU/GPU filtering when a compatible OpenCL GPU driver is installed. This option applies only to full 48-bit searches.
 6. Press **Start search**. The progress bar shows percentage, elapsed time and ETA. **Stop** ends the search.
 7. Seeds appear live in the **Results** tab. Double-click a seed (or use **Copy selected / Copy all**) to copy it.
 
@@ -81,6 +81,12 @@ BedrockCracker-Windows-x64.exe --blocks positions.txt --estimate
 BedrockCracker-Windows-x64.exe --blocks positions.txt --save results.txt
 ```
 
+To try experimental hybrid CPU + GPU filtering (requires an OpenCL-compatible GPU and driver):
+
+```bat
+BedrockCracker-Windows-x64.exe --blocks positions.txt --threads 2 --gpu --save results-gpu.txt
+```
+
 The program uses the detected CPU thread count by default. To specify it, add `--threads 2` (for example, on a dual-core CPU).
 
 **Important:** If the estimate is at least one billion, the program displays a warning and asks for confirmation before starting. Type `y` to continue or press Enter to cancel. You can bypass this prompt with `--yes`, but this is not recommended for large estimates.
@@ -91,6 +97,8 @@ The workflow publishes two packages:
 
 - `BedrockCracker-Windows-7-GUI`: general x64 and x86 builds.
 - `BedrockCracker-Windows-7-GUI-Core2`: x64 build compiled with `-march=core2 -mtune=core2`, for Core 2–class processors such as the Pentium E5300.
+
+The experimental GPU path uses OpenCL 1.1 at runtime and loads `OpenCL.dll` from the installed graphics driver. It does not require the CUDA Toolkit or OpenCL SDK at build time. The GPU executes the same 13-level primary filter tree; surviving candidates are passed to the existing CPU cross-check. CPU workers and the GPU worker claim non-overlapping batches dynamically, so the split is based on actual worker throughput rather than a fixed 50/50 division. If OpenCL is missing, the kernel fails to build, the driver reports an error, or the GPU output buffer overflows, the affected batch is rechecked by the CPU before the search continues. This is intentionally experimental: older cards such as the GT 610 may be slower than the CPU, and enabling it is not guaranteed to reduce total runtime.
 
 Both CLI builds use `-O3` and link-time optimization (`-flto`). The Core 2 package is still a native x64 executable and uses only the Core 2 instruction-set baseline; it is not an AVX build.
 
@@ -111,6 +119,7 @@ To compare performance fairly, run the same positions file, generation mode, out
 | `--save FILE` | Save matches to a file |
 | `--max-results N` | Stop after N results; 0 means unlimited |
 | `--yes` | Skip the large-search confirmation prompt |
+| `--gpu` | Try experimental hybrid CPU + OpenCL GPU filtering during full scans; CPU fallback is automatic |
 | `--self-test` | Verify RNG, reverse RNG, and a known bedrock fixture |
 | `--help` | Show help |
 
